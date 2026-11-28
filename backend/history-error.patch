@@ -1,0 +1,16 @@
+diff --git a/core/src/runtime.rs b/core/src/runtime.rs
+index de4649f..0f23f14 100644
+--- a/core/src/runtime.rs
++++ b/core/src/runtime.rs
+@@ -916,10 +916,7 @@ impl AppCore {
+     async fn act_history_list(&self, acct: &Arc<Account>, params: &Value) -> Result<Value, String> {
+         let limit = params["limit"].as_u64().unwrap_or(100) as usize;
+         let items = if acct.user.logged_in() {
+-            match acct.cloud_history(limit).await {
+-                Ok(items) => items,
+-                Err(_) => acct.local_history(limit),
+-            }
++            acct.cloud_history(limit).await.map_err(|e| format!("云端观看历史加载失败，请重试：{e}"))?
+         } else {
+             acct.local_history(limit)
+         };
