@@ -825,3 +825,52 @@ html.overlay-scrollbar::-webkit-scrollbar{display:none}
 .desktop-notice{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 24px;text-align:center;background:radial-gradient(ellipse at 50% 10%,#3a111a,#100b0c 75%);color:#f3ede2}
 .desktop-notice-seal{background:#c2121b;border-radius:12px;padding:9px 13px;font-family:serif;font-weight:700;font-size:24px;line-height:1.05;box-shadow:0 12px 35px #0008}
 .desktop-notice p{font-size:11px;letter-spacing:.3em;opacity:.65}.desktop-notice h1{font-family:serif;font-size:30px}.desktop-notice div:not(.desktop-notice-seal){font-size:14px;line-height:1.8;opacity:.75}.desktop-notice strong{font-size:14px;color:#e5b98d;word-break:break-all}
+
+
+/* ── Native Interactive Danmaku Layer ── */
+.pl-dml{position:absolute;left:0;right:0;top:70px;bottom:112px;z-index:8;pointer-events:none;overflow:hidden;transition:opacity .2s ease}
+.pl-dml.off{opacity:0;visibility:hidden}
+.pl-dm{position:absolute;left:0;display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;white-space:nowrap;font-size:17px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.92),0 0 8px rgba(0,0,0,.62);will-change:transform;pointer-events:auto;transition:background .16s ease,box-shadow .16s ease}
+.pl-dm.hover{background:rgba(18,14,14,.78);box-shadow:0 6px 20px rgba(0,0,0,.48);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:6}
+.pl-dm.mine .pl-dm-txt{text-decoration:underline;text-decoration-color:rgba(216,163,84,.72);text-underline-offset:4px}
+.pl-dm-act{display:inline-flex;align-items:center;gap:3px;border:0;background:transparent;color:rgba(255,255,255,.78);cursor:pointer;padding:2px 5px;border-radius:999px;font-size:12px;font-weight:600;line-height:1;transition:color .15s,background .15s,opacity .15s}
+.pl-dm-act:hover{background:rgba(255,255,255,.15);color:#fff}
+.pl-dm-like.zero{display:none}
+.pl-dm.hover .pl-dm-like.zero,.pl-dm-like.zero:focus-visible{display:inline-flex}
+.pl-dm-like.on{color:#ff5a6e}
+.pl-dm-like.on svg{fill:currentColor;stroke:currentColor}
+.pl-dm-cnt{font-variant-numeric:tabular-nums}
+.pl-dm-send{display:inline-flex;align-items:center;gap:4px;margin-left:10px;padding:3px 4px 3px 12px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.pl-dm-send.guest{opacity:.7;cursor:pointer}
+.pl-dm-inp{width:156px;background:transparent;border:0;outline:none;color:#f6f1ea;font-size:12.5px;line-height:1.4}
+.pl-dm-inp::placeholder{color:rgba(246,241,234,.55)}
+.pl-dm-sub{border:0;border-radius:999px;padding:5px 12px;background:#c0262d;color:#fff;font-size:12px;font-weight:600;cursor:pointer;transition:opacity .15s,filter .15s}
+.pl-dm-sub:hover:not(:disabled){filter:brightness(1.1)}
+.pl-dm-sub:disabled{opacity:.42;cursor:not-allowed}
+@media (max-width:767px){.pl-dm-send{display:none}.pl-dml{top:56px;bottom:98px}}
+/* Preview: integrated danmaku composer */
+.pl-dm-act{min-width:30px;min-height:28px;display:inline-flex;justify-content:center;align-items:center;gap:4px;padding:3px 6px;font-size:14px;line-height:1;vertical-align:middle}
+.pl-dm-act svg{width:18px;height:18px;display:block;flex:none}
+.pl-dm-cnt{line-height:18px;display:inline-flex;align-items:center}
+.pl-dm-emoji{display:inline-block;width:1.25em;height:1.25em;object-fit:contain;vertical-align:middle;margin:0 .06em}
+.pl-dm-send{height:36px;width:clamp(200px,25vw,360px);gap:0;padding:0;margin-left:14px;border-radius:6px;overflow:hidden;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.15)}
+.pl-dm-inp{width:0;flex:1;min-width:0;height:100%;padding:0 12px;font-size:13px}
+.pl-dm-sub{height:100%;min-width:62px;padding:0 14px;border-radius:0;background:#c2121b;font-size:13px}
+.pl-dml{top:0;bottom:0}
+.pl-bot .pl-dm-send{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);width:min(520px,52vw);height:40px;margin:0;background:rgba(24,22,22,.92);border:1px solid rgba(255,255,255,.18);border-radius:8px;box-shadow:0 8px 24px #0005}
+.pl-dm-inp{font-size:14px}.pl-dm-sub{min-width:72px;font-size:14px}
+.pl-dm-act{border-radius:6px;min-width:32px;min-height:30px;gap:5px;color:rgba(255,255,255,.9);text-shadow:none}
+.pl-dm-act svg{width:18px;height:18px;stroke-width:1.8}
+.pl-dm-cnt{font-size:13px;font-weight:500}
+.pl-bot .pctl .pl-dm-send{position:static;left:auto;bottom:auto;transform:none;flex:1 1 260px;min-width:150px;max-width:460px;width:auto;height:36px;margin:0 auto}
+.pl-bot .pctl .pl-dm-send + .sp{display:none}
+/* Playback controls and dialogs take precedence over interactive danmaku. */
+.pl-stage .pl-dml{z-index:4}
+.pl-stage .pl-top,.pl-stage .pl-bot{z-index:6}
+.pl-stage:has(.pl-end.on) .pl-frame{z-index:9}
+.pl-bot .pctl .pl-dm-send{height:40px;border-radius:12px;background:rgba(35,30,30,.9);border:1px solid rgba(243,237,226,.17);box-shadow:0 4px 16px rgba(0,0,0,.25);transition:border-color .2s,background .2s;overflow:hidden}
+.pl-bot .pctl .pl-dm-send:focus-within{border-color:rgba(232,119,104,.75);background:rgba(40,32,32,.96)}
+.pl-dm-compose-icon{display:grid;place-items:center;margin-left:12px;color:rgba(243,237,226,.55);flex:none}.pl-dm-compose-icon svg{width:18px;height:18px;display:block}
+.pl-dm-inp{padding:0 12px;color:#f6f1ea}.pl-dm-inp::placeholder{color:rgba(243,237,226,.52)}
+.pl-dm-sub{height:30px;min-width:62px;margin-right:5px;padding:0 15px;border-radius:8px;background:#d13a3a;color:#fff;font-weight:700;letter-spacing:.04em}
+.pl-dm-send.guest{opacity:1}.pl-dm-send.guest .pl-dm-sub{background:rgba(209,58,58,.48);color:#f9e5df}

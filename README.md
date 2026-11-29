@@ -13,7 +13,7 @@
 - 在线体验：[mj.pengfei.ink](https://mj.pengfei.ink/)
 - 核心项目：[Amor5207/lvguo-core](https://github.com/Amor5207/lvguo-core)
 - 开发工具与模型：WorkBuddy、GLM-5.4
-- 接入版本：lvguo-core 1.0.1（ABI v1），Web 宿主 3.0.5
+- 接入版本：lvguo-core 1.1.0（ABI v1），Web 宿主 3.1.0
 
 项目展示了基于共享核心和稳定 HTTP 接口，借助 AI 快速设计和实现独立 Web UI 的一种方式。前端使用原生 JavaScript、CSS 和 Three.js，调用 lvguo-core Web 宿主提供的接口和媒体流。
 
@@ -28,6 +28,7 @@
 - **舞台式首页**：以剧集封面构建影院舞台、节目单和推荐内容，支持榜单与分类浏览。
 - **内容发现**：按关键词、分类和榜单查找剧集，列表随滚动加载；加载期间展示骨架屏。
 - **剧集播放**：支持选集、清晰度与倍速切换、观看进度、下一集预加载和连续播放。
+- **原生弹幕**：按播放时间轴展示弹幕，支持悬停暂停、点赞/取消点赞与发送，发送后即时显示。
 - **账号与记录**：通过 Web 宿主提供的登录方式接入账号，查看观看历史、追剧和预约。
 - **浏览器交互**：Three.js 驱动舞台与转场，支持浏览器本地手势识别和键盘快捷操作。
 
@@ -54,7 +55,7 @@
 
 当前部署运行于 Linux x86_64，使用 Nginx 提供静态文件、转发接口和 History 模式路由，腾讯云 EdgeOne 提供 HTTPS 与缓存。项目面向桌面浏览器，移动设备访问时会提示使用电脑打开。浏览器需支持 ES Modules；WebGL 用于舞台视觉效果，手势功能需要浏览器摄像头权限及安全上下文（HTTPS 或 localhost）。
 
-本仓库的 `backend/` 提供当前部署使用的 Linux x86_64 后端：`lvguo-web` 3.0.5 与 `liblvguo_core.so` 1.0.1（ABI v1）。核心基于 lvguo-core 源码构建，`backend/history-error.patch` 记录了观看历史读取失败时的提示调整。其他平台可从 [lvguo-core Releases](https://github.com/Amor5207/lvguo-core/releases) 获取匹配的 **Web 服务端包**：
+本仓库的 `backend/` 提供当前部署使用的 Linux x86_64 后端：`lvguo-web` 3.1.0 与 `liblvguo_core.so` 1.1.0（ABI v1）。核心基于 lvguo-core 源码构建。其他平台可从 [lvguo-core Releases](https://github.com/Amor5207/lvguo-core/releases) 获取匹配的 **Web 服务端包**：
 
 | 平台 | 宿主 | 核心动态库 |
 | --- | --- | --- |

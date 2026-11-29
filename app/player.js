@@ -15,8 +15,16 @@ var ICON = {
   full: I('M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3', 19),
   hand: I('M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5v-7a1.5 1.5 0 0 1 3 0V12M14 12V6.5a1.5 1.5 0 0 1 3 0V13M17 12.5a1.5 1.5 0 0 1 3 1v2.5a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7L3.3 15a1.6 1.6 0 0 1 2.7-1.7L8 15.5', 17),
   gauge: I('M4 16a8 8 0 1 1 16 0M12 16l4-5', 15),
-  side: I('M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM15 5v14', 17)
+  side: I('M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM15 5v14', 17),
+  dm: I('M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3v-3H6a2 2 0 0 1-2-2V6zM8 9h5M8 12h8', 17),
+  thumb: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v10H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3Zm3 10h7a2 2 0 0 0 2-1.6l1.1-5.5a2 2 0 0 0-2-2.4H14V6a2 2 0 0 0-2-2l-1 4-2 2v10Z"/></svg>'
 };
+  var EMOJI = {"微笑": 1, "偷笑": 2, "笑": 3, "什么": 4, "害羞": 5, "爱慕": 6, "飞吻": 7, "奸笑": 8, "尬笑": 9, "思考": 10, "撇嘴": 11, "做鬼脸": 12, "酷": 13, "翻白眼": 14, "惊呆": 15, "震惊": 16, "送心": 17, "委屈": 18, "快哭了": 19, "笑哭": 20, "哭": 21, "大笑": 22, "舔屏": 23, "怒": 24, "捂脸": 25, "吐": 26, "恐惧": 27, "抓狂": 28, "敬礼": 29, "石化": 30, "OK": 31, "赞": 32, "爱心": 33, "伤心": 34, "KISS": 35, "懂了": 36, "探究": 37, "重拳出击": 38, "吃瓜": 39, "盯": 40, "你细品": 41, "赶稿中": 42, "注意": 43, "饱了": 44, "码住": 45, "学会了": 46, "顶帖": 47, "求爆更": 48, "求关注": 49, "爽": 50, "鼓掌": 51, "没看够": 52, "送花": 53};
+function emojiHTML(text) {
+  return esc(text || '').replace(/\[([^\[\]\r\n]{1,8})\]/g, function (all, name) {
+    var n = EMOJI[name]; return n ? '<img class="pl-dm-emoji" src="/vendor/emoji/e' + n + '.webp" alt="[' + name + ']" draggable="false">' : all;
+  });
+}
 var SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 var GESTURE_HELP = '✋ 播放 · ✊ 暂停 · 左右滑 快退 / 快进 · 👍 下一集';
 var RANGE = 50;
@@ -71,6 +79,7 @@ export function openPlayer(d, epIndex, opt) {
         '<div class="pl-end" id="pend"></div>' +
         '<div class="pl-gest" id="pgestBox" hidden><video id="gvid" playsinline muted></video><span id="glab">手势</span></div>' +
       '</div></div>' +
+      '<div class="pl-dml" id="pdml" aria-label="弹幕层"></div>' +
       /* Bottom cinema console */
       '<div class="pl-bot" id="pbot">' +
         '<div class="pbar" id="pbar" role="slider" aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><div class="track"><div class="buf" id="pbuf"></div><div class="cur" id="pcur"></div><div class="dot" id="pdot"></div></div><div class="tip" id="ptip">0:00</div></div>' +
@@ -79,8 +88,10 @@ export function openPlayer(d, epIndex, opt) {
           '<button class="pbtn big" id="ptoggle" aria-label="播放">' + ICON.play + '</button>' +
           '<button class="pbtn" id="pnext" aria-label="下一集">' + ICON.next + '</button></div>' +
           '<span class="ptime" id="ptime">0:00 / 0:00</span>' +
+          '<form class="pl-dm-send" id="pdmForm" autocomplete="off"><span class="pl-dm-compose-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="4"/><path d="M8 21l3-4M8 9h8M8 12h5"/></svg></span><input class="pl-dm-inp" id="pdmInp" type="text" maxlength="100" placeholder="发一条弹幕…" aria-label="发送弹幕"><button class="pl-dm-sub" id="pdmSub" type="submit">发送</button></form>' +
           '<span class="sp"></span>' +
-          '<div class="pgrp"><button class="tbtn" id="pspeed">1×</button>' +
+          '<div class="pgrp"><button class="tbtn on" id="pdmToggle" type="button" aria-label="弹幕开关">' + ICON.dm + '弹幕</button>' +
+          '<button class="tbtn" id="pspeed">1×</button>' +
           '<button class="tbtn" id="pq">清晰度</button>' +
           '<button class="tbtn" id="pg">' + ICON.hand + '手势</button>' +
           '<div class="pl-vol-wrap"><button class="pbtn" id="pmute" aria-label="静音">' + ICON.vol + '</button><input class="pl-vol-range" id="pvol" type="range" min="0" max="1" step="0.05" value="1" aria-label="音量"></div>' +
@@ -113,6 +124,200 @@ export function openPlayer(d, epIndex, opt) {
   document.body.classList.add('lock');
 
   var $ = function (id) { return document.getElementById(id); };
+
+  /* ── Interactive native danmaku engine (hover-pause single item, like/unlike, send) ── */
+  var dmLayer = $('pdml');
+  var dmOn = true, dmItems = [], dmNext = 0, dmLanes = [], dmLive = [], dmGen = 0, dmEpisode = '';
+  window.addEventListener('mj:login', dmSyncSendUI);
+  function dmLoggedIn() { return typeof opt.isLoggedIn === 'function' ? !!opt.isLoggedIn() : false; }
+  function dmSyncSendUI() {
+    var f = $('pdmForm'), inp = $('pdmInp'), sub = $('pdmSub');
+    if (!f || !inp || !sub) return;
+    var ok = dmLoggedIn();
+    f.classList.toggle('guest', !ok);
+    inp.readOnly = !ok;
+    inp.placeholder = ok ? '发一条弹幕…' : '登录后发弹幕';
+    sub.disabled = false;
+  }
+  function dmClear() {
+    dmGen++; dmItems = []; dmNext = 0; dmLanes = [];
+    dmLive.forEach(function (rec) { try { rec.anim.cancel(); } catch (e) {} rec.el.remove(); });
+    dmLive = [];
+    if (dmLayer) dmLayer.innerHTML = '';
+  }
+  function dmSeek(t) {
+    dmNext = dmItems.findIndex(function (x) { return x.t >= t; });
+    if (dmNext < 0) dmNext = dmItems.length;
+    dmLive.forEach(function (rec) { try { rec.anim.cancel(); } catch (e) {} rec.el.remove(); });
+    dmLive = []; dmLanes = [];
+  }
+  function dmSetPlaying(p) {
+    dmLive.forEach(function (rec) {
+      try {
+        if (p) { if (!rec.hovered) rec.anim.play(); }
+        else rec.anim.pause();
+      } catch (e) {}
+    });
+  }
+  function dmEmit(it, force) {
+    if (!dmLayer || (!dmOn && !force) || dead) return;
+    var W = dmLayer.clientWidth, H = dmLayer.clientHeight;
+    if (!W || !H) return;
+    var lh = 36, n = Math.max(1, Math.floor(H / lh)), now = performance.now(), lane = -1;
+    for (var i = 0; i < n; i++) if (!dmLanes[i] || dmLanes[i] < now) { lane = i; break; }
+    var delay = 0;
+    if (lane < 0) { lane = dmLanes.indexOf(Math.min.apply(Math, dmLanes)); delay = Math.max(0, dmLanes[lane] - now); if (delay > 3000 && !force) return; if (force) delay = 0; }
+
+    var dEl = document.createElement('div');
+    dEl.className = 'pl-dm' + (it.isMine ? ' mine' : '');
+    dEl.style.top = (lane * lh + 8) + 'px';
+    if (it.color && it.color !== '#FFFFFF') dEl.style.color = it.color;
+
+    var txt = document.createElement('span');
+    txt.className = 'pl-dm-txt';
+    txt.innerHTML = emojiHTML(it.text);
+    dEl.appendChild(txt);
+
+    if (it.id) {
+      var likeBtn = document.createElement('button');
+      likeBtn.type = 'button';
+      likeBtn.className = 'pl-dm-act pl-dm-like' + (it.liked ? ' on' : '') + (it.likes > 0 ? '' : ' zero');
+      likeBtn.title = it.liked ? '取消点赞' : '点赞弹幕';
+      likeBtn.innerHTML = ICON.thumb + '<span class="pl-dm-cnt">' + (it.likes > 0 ? it.likes : '') + '</span>';
+      likeBtn.addEventListener('click', async function (ev) {
+        ev.stopPropagation(); ev.preventDefault();
+        if (!dmLoggedIn()) {
+          if (typeof opt.openLogin === 'function') opt.openLogin();
+          else opt.toast && opt.toast('请先登录后再点赞弹幕');
+          return;
+        }
+        if (likeBtn.disabled) return;
+        likeBtn.disabled = true;
+        var want = !it.liked;
+        try {
+          await post('/danmaku/like', { commentId: it.id, liked: want });
+          it.liked = want;
+          it.likes = Math.max(0, (it.likes || 0) + (want ? 1 : -1));
+          likeBtn.classList.toggle('on', it.liked);
+          likeBtn.classList.toggle('zero', it.likes <= 0);
+          likeBtn.title = it.liked ? '取消点赞' : '点赞弹幕';
+          likeBtn.querySelector('.pl-dm-cnt').textContent = it.likes > 0 ? String(it.likes) : '';
+        } catch (er) {
+          opt.toast && opt.toast((er && er.message) || '操作失败');
+        } finally {
+          likeBtn.disabled = false;
+        }
+      });
+      dEl.appendChild(likeBtn);
+
+    }
+
+    dmLayer.appendChild(dEl);
+    var w = dEl.offsetWidth, dist = W + w, dur = 9200 * (0.8 + dist / 1800);
+    dmLanes[lane] = now + delay + (w + 48) / dist * dur;
+    var anim = dEl.animate([{ transform: 'translateX(' + W + 'px)' }, { transform: 'translateX(-' + w + 'px)' }], { duration: dur, delay: delay, fill: 'backwards', easing: 'linear' });
+    if (cur && cur.paused && !force) anim.pause();
+    var rec = { el: dEl, anim: anim, hovered: false, item: it };
+    dmLive.push(rec);
+
+    dEl.addEventListener('mouseenter', function () {
+      rec.hovered = true;
+      dEl.classList.add('hover');
+      try { anim.pause(); } catch (e) {}
+    });
+    dEl.addEventListener('mouseleave', function () {
+      rec.hovered = false;
+      dEl.classList.remove('hover');
+      if (cur && !cur.paused) { try { anim.play(); } catch (e) {} }
+    });
+    dEl.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    anim.onfinish = function () { dEl.remove(); dmLive = dmLive.filter(function (x) { return x !== rec; }); };
+  }
+  function dmTick(t) {
+    if (!dmOn || !cur || cur.paused) return;
+    while (dmNext < dmItems.length && dmItems[dmNext].t <= t) {
+      if (t - dmItems[dmNext].t < 3) dmEmit(dmItems[dmNext]);
+      dmNext++;
+    }
+  }
+  async function dmLoadEp(ep) {
+    dmClear();
+    if (!ep || !ep.vid) return;
+    var myGen = dmGen;
+    var raw = [];
+    try {
+      var r = await get('/danmaku', { id: detail.id, ep: ep.vid, durationMs: ep.duration ? ep.duration * 1000 : 0, all: '1' });
+      if (myGen !== dmGen || dead) return;
+      if (r && Array.isArray(r.items) && r.items.length) raw = r.items;
+    } catch (e) {}
+    if (myGen !== dmGen || dead) return;
+    var d = Math.max(30, ep.duration || (cur && isFinite(cur.duration) ? cur.duration : 120));
+    dmItems = raw.filter(function (x) { return x && x.text && x.text.length <= 100; }).map(function (x, i, arr) {
+      var hasOff = typeof x.offsetMs === 'number' && x.offsetMs >= 0;
+      return {
+        id: x.id ? String(x.id) : '',
+        t: hasOff ? x.offsetMs / 1000 : (i + 0.5) * d / Math.max(1, arr.length) * 0.96,
+        text: x.text,
+        likes: Math.max(0, Number(x.likes) || 0),
+        liked: !!x.liked,
+        isMine: !!x.isMine,
+        color: x.color || '#FFFFFF'
+      };
+    }).sort(function (a, b) { return a.t - b.t; });
+    dmSeek(cur && cur.dataset.ep === String(idx) ? (cur.currentTime || 0) : 0);
+  }
+  dmSyncSendUI();
+  if ($('pdmToggle')) {
+    $('pdmToggle').addEventListener('click', function () {
+      dmOn = !dmOn;
+      $('pdmToggle').classList.toggle('on', dmOn);
+      if (dmLayer) dmLayer.classList.toggle('off', !dmOn);
+      if (!dmOn) {
+        dmLive.forEach(function (rec) { try { rec.anim.cancel(); } catch (e) {} rec.el.remove(); });
+        dmLive = []; dmLanes = [];
+      }
+      opt.toast && opt.toast(dmOn ? '弹幕已开启' : '弹幕已关闭');
+    });
+  }
+  if ($('pdmForm') && $('pdmInp') && $('pdmSub')) {
+    $('pdmForm').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      dmSyncSendUI();
+      if (!dmLoggedIn() && typeof opt.openLogin === 'function') { ev.preventDefault(); opt.openLogin(); }
+    });
+    $('pdmInp').addEventListener('keydown', function (ev) { ev.stopPropagation(); });
+    $('pdmForm').addEventListener('submit', async function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      dmSyncSendUI();
+      if (!dmLoggedIn()) {
+        if (typeof opt.openLogin === 'function') opt.openLogin();
+        else opt.toast && opt.toast('请先登录后再发送弹幕');
+        return;
+      }
+      var text = ($('pdmInp').value || '').trim();
+      if (!text) return;
+      var ep = eps[idx];
+      if (!ep || !ep.vid) return;
+      $('pdmSub').disabled = true;
+      try {
+        var offsetMs = Math.max(0, Math.round((cur && isFinite(cur.currentTime) ? cur.currentTime : 0) * 1000));
+        var res = await post('/danmaku/send', { id: detail.id, vid: ep.vid, text: text, offsetMs: offsetMs });
+        $('pdmInp').value = '';
+        var it = (res && res.item) ? {
+          id: res.item.id ? String(res.item.id) : '',
+          t: offsetMs / 1000,
+          text: res.item.text || text,
+          likes: 0, liked: false, isMine: true, color: res.item.color || '#FFFFFF'
+        } : { id: '', t: offsetMs / 1000, text: text, likes: 0, liked: false, isMine: true, color: '#FFFFFF' };
+        opt.toast && opt.toast('已发送');
+        if (dmOn) dmEmit(it, true);
+      } catch (er) {
+        opt.toast && opt.toast((er && er.message) || '发送弹幕失败');
+      } finally {
+        dmSyncSendUI();
+      }
+    });
+  }
   var main = $('plMain'), frame = $('plFrame'), bar = $('pbar'), fx = opt.fx, reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var vids = Array.prototype.slice.call(el.querySelectorAll('video.pl-v')), cur = vids[0];
   var info = null, lastReport = 0, idleT = 0, dead = false, gest = null, stream = null, busy = false, gen = 0, timer = 0, guard = 0;
@@ -296,6 +501,7 @@ export function openPlayer(d, epIndex, opt) {
     if (why !== 'start') report(true);
     wantPlay = true;
     idx = i; label();
+    if (eps[i] && eps[i].vid && dmEpisode !== String(eps[i].vid)) { dmEpisode = String(eps[i].vid); dmLoadEp(eps[i]); }
     arm(i, function (ok, err) {
       var v = other();
       if (!v.getAttribute('src') || (!ok && err)) {
@@ -389,6 +595,7 @@ export function openPlayer(d, epIndex, opt) {
 
       report(true);
       idx = i; label();
+      if (eps[i] && eps[i].vid && dmEpisode !== String(eps[i].vid)) { dmEpisode = String(eps[i].vid); dmLoadEp(eps[i]); }
       arm(i, function (ok, err) {
         settled = true;
         clearTimeout(slowTimer);
@@ -500,18 +707,19 @@ export function openPlayer(d, epIndex, opt) {
 
   /* ── video events ── */
   vids.forEach(function (v) {
-    v.addEventListener('timeupdate', function () { if (v === cur) sync(); });
+    v.addEventListener('timeupdate', function () { if (v === cur) { sync(); dmTick(cur.currentTime || 0); } });
     v.addEventListener('progress', function () { if (v === cur) sync(); });
     v.addEventListener('loadedmetadata', function () { if (v === cur) { fit(); sync(); } });
     v.addEventListener('loadeddata', function () { if (v === cur) { setLoading(false); $('pPoster').classList.add('off'); if (wantPlay && cur.paused && !cur.ended && !busy) ensurePlay(); } });
-    v.addEventListener('play', function () { if (v !== cur) return; setPlayIcon(); wake(); $('pend').classList.remove('on'); });
+    v.addEventListener('play', function () { if (v !== cur) return; setPlayIcon(); wake(); $('pend').classList.remove('on'); dmSetPlaying(true); dmSyncSendUI(); });
     v.addEventListener('canplay', function () {
       if (v !== cur && v.dataset.ep === String(idx + 1)) standby('下一幕已预加载', 'ready');
       if (v === cur) { setLoading(false); $('pPoster').classList.add('off'); if (wantPlay && cur.paused && !cur.ended && !busy) ensurePlay(); }
     });
-    v.addEventListener('pause', function () { if (v !== cur) return; setPlayIcon(); wake(); });
+    v.addEventListener('pause', function () { if (v !== cur) return; dmSetPlaying(false); setPlayIcon(); wake(); });
+    v.addEventListener('seeked', function () { if (v === cur) dmSeek(v.currentTime || 0); });
     v.addEventListener('waiting', function () { if (v === cur) setLoading(true); });
-    v.addEventListener('playing', function () { if (v !== cur) return; setLoading(false); setPlayIcon(); wake(); $('pPoster').classList.add('off'); $('pcenter').classList.remove('show'); });
+    v.addEventListener('playing', function () { if (v !== cur) return; var ep = eps[idx]; if (ep && ep.vid && dmEpisode !== String(ep.vid)) { dmEpisode = String(ep.vid); dmLoadEp(ep); } dmSetPlaying(true); setLoading(false); setPlayIcon(); wake(); $('pPoster').classList.add('off'); $('pcenter').classList.remove('show'); });
     v.addEventListener('volumechange', setMuteIcon);
     v.addEventListener('ended', function () { if (v !== cur) return; report(true); setPlayIcon(); wake(); nextCard(); });
     v.addEventListener('error', function () {
@@ -545,7 +753,7 @@ export function openPlayer(d, epIndex, opt) {
   var ro = ('ResizeObserver' in window) ? new ResizeObserver(fit) : null; if (ro) ro.observe(frame);
   document.addEventListener('fullscreenchange', fit);
 
-  function seek(d) { if (!isFinite(cur.duration)) return; cur.currentTime = Math.max(0, Math.min(cur.duration, (cur.currentTime || 0) + d)); sync(); }
+  function seek(d) { if (!isFinite(cur.duration)) return; cur.currentTime = Math.max(0, Math.min(cur.duration, (cur.currentTime || 0) + d)); sync(); dmSeek(cur.currentTime || 0); }
   var scrub = false;
   function posAt(e) { var r = bar.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); }
   function paintBar(p) { $('pcur').style.width = (p * 100) + '%'; $('pdot').style.left = (p * 100) + '%'; $('ptime').textContent = fmt(p * (cur.duration || 0)) + ' / ' + fmt(cur.duration || 0); }
@@ -629,6 +837,7 @@ export function openPlayer(d, epIndex, opt) {
     dead = true; gen++;
     report(true);
     clearInterval(timer); clearInterval(autoT); clearTimeout(idleT); clearTimeout(tapT); clearTimeout(flash.t); clearTimeout(guard); clearTimeout(pulseT); clearCT(); skipFn = null; if (ro) ro.disconnect();
+    dmClear(); window.removeEventListener('mj:login', dmSyncSendUI);
     act.remove();
     fbCurtain.remove();
     stopGesture();
