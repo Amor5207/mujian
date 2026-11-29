@@ -13,7 +13,7 @@
 - 在线体验：[mj.pengfei.ink](https://mj.pengfei.ink/)
 - 核心项目：[Amor5207/lvguo-core](https://github.com/Amor5207/lvguo-core)
 - 开发工具与模型：WorkBuddy、GLM-5.4
-- 接入版本：lvguo-core 1.1.1（ABI v1），Web 宿主 3.1.1
+- 接入版本：lvguo-core 1.1.2（ABI v1），Web 宿主 3.1.3
 
 项目展示了基于共享核心和稳定 HTTP 接口，借助 AI 快速设计和实现独立 Web UI 的一种方式。前端使用原生 JavaScript、CSS 和 Three.js，调用 lvguo-core Web 宿主提供的接口和媒体流。
 
@@ -55,7 +55,7 @@
 
 当前部署运行于 Linux x86_64，使用 Nginx 提供静态文件、转发接口和 History 模式路由，腾讯云 EdgeOne 提供 HTTPS 与缓存。项目面向桌面浏览器，移动设备访问时会提示使用电脑打开。浏览器需支持 ES Modules；WebGL 用于舞台视觉效果，手势功能需要浏览器摄像头权限及安全上下文（HTTPS 或 localhost）。
 
-本仓库的 `backend/` 提供当前部署使用的 Linux x86_64 后端：`lvguo-web` 3.1.1 与 `liblvguo_core.so` 1.1.1（ABI v1）。核心基于 lvguo-core 源码构建。其他平台可从 [lvguo-core Releases](https://github.com/Amor5207/lvguo-core/releases) 获取匹配的 **Web 服务端包**：
+本仓库的 `backend/` 提供当前部署使用的 Linux x86_64 后端：`lvguo-web` 3.1.3 与 `liblvguo_core.so` 1.1.2（ABI v1）。核心基于 lvguo-core 源码构建。其他平台可从 [lvguo-core Releases](https://github.com/Amor5207/lvguo-core/releases) 获取匹配的 **Web 服务端包**：
 
 | 平台 | 宿主 | 核心动态库 |
 | --- | --- | --- |
