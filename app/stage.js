@@ -105,8 +105,35 @@ void main(){
 `;
 
 /* backdrop: single-pass cover crop (fixed double-cover bug), lush depth-of-field bokeh, theatrical scrim */
-const FRAG_BACK = /* glsl */`
-precision highp float;
+function makeFragBack(isWebGL2) {
+  const softCoverFn = isWebGL2 ? /* glsl */`
+/* pure hardware trilinear mipmap optical blur: real cover image stays recognizable with ZERO discrete-tap ghosting (重影) */
+vec3 softCover(sampler2D tex, vec2 uv, float loaded){
+  if (loaded < 0.5) return vec3(0.055, 0.036, 0.034);
+  float lod = clamp(2.6 + uBlur * 2.4, 2.2, 4.6);
+  vec3 mid = texture2D(tex, uv, lod).rgb;
+  vec3 wide = texture2D(tex, uv, lod + 1.6).rgb;
+  return mix(mid, wide, 0.38);
+}
+` : /* glsl */`
+/* WebGL1 fallback soft blur for NPOT cover textures without mipmaps */
+vec3 softCover(sampler2D tex, vec2 uv, float loaded){
+  if (loaded < 0.5) return vec3(0.055, 0.036, 0.034);
+  float r = 0.014 + uBlur * 0.018;
+  vec2 d = vec2(r, r * (uRes.x / max(uRes.y, 1.0)));
+  vec3 c = texture2D(tex, uv).rgb * 0.24;
+  c += texture2D(tex, clamp(uv + vec2( d.x, 0.0), 0.002, 0.998)).rgb * 0.11;
+  c += texture2D(tex, clamp(uv + vec2(-d.x, 0.0), 0.002, 0.998)).rgb * 0.11;
+  c += texture2D(tex, clamp(uv + vec2(0.0,  d.y), 0.002, 0.998)).rgb * 0.11;
+  c += texture2D(tex, clamp(uv + vec2(0.0, -d.y), 0.002, 0.998)).rgb * 0.11;
+  c += texture2D(tex, clamp(uv + vec2( d.x,  d.y), 0.002, 0.998)).rgb * 0.08;
+  c += texture2D(tex, clamp(uv + vec2(-d.x,  d.y), 0.002, 0.998)).rgb * 0.08;
+  c += texture2D(tex, clamp(uv + vec2( d.x, -d.y), 0.002, 0.998)).rgb * 0.08;
+  c += texture2D(tex, clamp(uv + vec2(-d.x, -d.y), 0.002, 0.998)).rgb * 0.08;
+  return c;
+}
+`;
+  return /* glsl */`
 uniform sampler2D uA; uniform sampler2D uB;
 uniform float uMix; uniform float uTime; uniform vec2 uRes; uniform float uTa; uniform float uTb;
 uniform float uBlur; uniform float uBias; uniform float uDark; uniform float uZoom; uniform float uSpot;
@@ -121,14 +148,7 @@ vec2 cover(vec2 st, float ta, float bias){
   vec2 ctr = vec2(0.5, 0.5 + (0.5 - bias) * (1.0 - r.y));
   return clamp(ctr + (st - 0.5) * r, 0.002, 0.998);
 }
-/* pure hardware trilinear mipmap optical blur: real cover image stays recognizable with ZERO discrete-tap ghosting (重影) */
-vec3 softCover(sampler2D tex, vec2 uv, float loaded){
-  if (loaded < 0.5) return vec3(0.055, 0.036, 0.034);
-  float lod = clamp(2.6 + uBlur * 2.4, 2.2, 4.6);
-  vec3 mid = texture2D(tex, uv, lod).rgb;
-  vec3 wide = texture2D(tex, uv, lod + 1.6).rgb;
-  return mix(mid, wide, 0.38);
-}
+${softCoverFn}
 void main(){
   vec2 st = (vUv - 0.5) / (uZoom * 1.04) + 0.5;
   vec2 uvA = cover(st, uTa, uBias);
@@ -165,6 +185,7 @@ void main(){
   #include <colorspace_fragment>
 }
 `;
+}
 
 /* the board the poster is mounted on: lambert-lit edges give it real thickness */
 const FRAG_SLAB = /* glsl */`
@@ -181,7 +202,6 @@ void main(){
 
 /* soft contact shadow behind the card */
 const FRAG_SHADOW = /* glsl */`
-precision highp float;
 varying vec2 vUv;
 void main(){
   float d = length((vUv - 0.5) * vec2(1.9, 1.25));
@@ -192,6 +212,7 @@ void main(){
 
 /* ───────────────────────── texture pool ───────────────────────── */
 const texCache = new Map();
+let useMipmaps = true;
 export function loadTexture(url) {
   if (!url) return null;
   let e = texCache.get(url);
@@ -200,9 +221,14 @@ export function loadTexture(url) {
     texCache.set(url, e);
     new THREE.TextureLoader().setCrossOrigin('anonymous').load(url, function (t) {
       t.colorSpace = THREE.SRGBColorSpace;
-      t.minFilter = THREE.LinearMipmapLinearFilter;
-      t.generateMipmaps = true;
-      t.anisotropy = 4;
+      if (useMipmaps) {
+        t.minFilter = THREE.LinearMipmapLinearFilter;
+        t.generateMipmaps = true;
+        t.anisotropy = 4;
+      } else {
+        t.minFilter = THREE.LinearFilter;
+        t.generateMipmaps = false;
+      }
       e.tex = t;
       e.wait.forEach(function (f) { f(t); });
       e.wait = [];
@@ -215,13 +241,24 @@ export function loadTexture(url) {
 }
 export function preloadTextures(urls) { (urls || []).forEach(function (u) { loadTexture(u); }); }
 
+function createRenderer(canvas) {
+  try {
+    return new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, powerPreference: 'default' });
+  } catch (e) {
+    try {
+      return new THREE.WebGLRenderer({ canvas: canvas, antialias: false, alpha: true });
+    } catch (e2) {
+      return null;
+    }
+  }
+}
+
 /* ───────────────────────── stage (hero / detail backdrop) ───────────────────────── */
 export function createStage(canvas) {
-  var renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  } catch (e) { return null; }
-  if (!renderer.capabilities.isWebGL2) { try { renderer.dispose(); } catch (x) {} return null; }
+  var renderer = createRenderer(canvas);
+  if (!renderer) return null;
+  var isWebGL2 = !!renderer.capabilities.isWebGL2;
+  if (!isWebGL2) useMipmaps = false;
   var perf = { n: 0, sum: 0, level: 0 }, BASE_PR = Math.min(window.devicePixelRatio || 1, window.innerWidth < 1080 ? 1.5 : 2);
   function applyPR() { renderer.setPixelRatio(Math.max(0.4, BASE_PR * (1 - perf.level * 0.2))); }
   applyPR();
@@ -238,7 +275,7 @@ export function createStage(canvas) {
   camera.position.set(0, 0, DIST);
 
   var backMat = new THREE.ShaderMaterial({
-    vertexShader: VERT_PLAIN, fragmentShader: FRAG_BACK,
+    vertexShader: VERT_PLAIN, fragmentShader: makeFragBack(isWebGL2),
     uniforms: {
       uA: { value: null }, uB: { value: null }, uMix: { value: 0 }, uTime: { value: 0 },
       uRes: { value: new THREE.Vector2(1, 1) }, uTa: { value: 0.7 }, uTb: { value: 0.7 },
@@ -324,6 +361,13 @@ export function createStage(canvas) {
   }
   function measure() {
     if (!state.el) return;
+    state.slot = document.getElementById('heroSlot');
+    state.hasCard = !!state.slot && getComputedStyle(state.slot).display !== 'none';
+    card.visible = state.hasCard;
+    if (state.cfg) {
+      backMat.uniforms.uSide.value = state.hasCard ? (state.cfg.side != null ? state.cfg.side : 0.84) : 0;
+      backMat.uniforms.uFlat.value = state.hasCard ? 0 : 1;
+    }
     var top = 0, n = state.el;
     while (n && n.offsetParent !== null && n.tagName !== 'BODY') { top += n.offsetTop; n = n.offsetParent; }
     if (!n || n.tagName !== 'BODY') { var r = state.el.getBoundingClientRect(); top = r.top + window.scrollY; }
@@ -407,7 +451,7 @@ export function createStage(canvas) {
 
       if (state.entering > 0) state.entering = Math.max(0, state.entering - dt * 0.9);
       var ent = 1 - Math.pow(state.entering, 2);
-      var mo = reduced ? 0 : 1;
+      var mo = reduced ? 0.35 : 1;
       state.mx += (state.tmx * mo - state.mx) * (1 - Math.pow(0.002, dt));
       state.my += (state.tmy * mo - state.my) * (1 - Math.pow(0.002, dt));
       state.hover += (state.hoverT * mo - state.hover) * (1 - Math.pow(0.0005, dt));
@@ -429,7 +473,7 @@ export function createStage(canvas) {
       slab.visible = !state.mixing;
       var mu = cardMat.uniforms;
       if (state.mixing) {
-        var p = mu.uMix.value + dt / (reduced ? 0.01 : 0.88);
+        var p = mu.uMix.value + dt / (reduced ? 0.45 : 0.88);
         if (p >= 1) { setA(mu.uB.value); state.current = mu.uB.value; mu.uMix.value = 0; backMat.uniforms.uMix.value = 0; state.mixing = false; if (state.onMixEnd) { var f = state.onMixEnd; state.onMixEnd = null; f(); } }
         else { mu.uMix.value = p; backMat.uniforms.uMix.value = p; }
       }
@@ -450,6 +494,17 @@ export function createStage(canvas) {
     raf = requestAnimationFrame(loop);
   }
 
+  canvas.addEventListener('webglcontextlost', function (e) {
+    e.preventDefault();
+    state.paused = true;
+  }, false);
+  canvas.addEventListener('webglcontextrestored', function () {
+    state.paused = false;
+    fit();
+    measure();
+    if (state.el && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
+  }, false);
+
   window.addEventListener('resize', function () {
     BASE_PR = Math.min(window.devicePixelRatio || 1, window.innerWidth < 1080 ? 1.5 : 2); perf.level = 0; perf.n = 0; perf.sum = 0;
     applyPR(); fit();
@@ -464,7 +519,7 @@ export function createStage(canvas) {
     enter: function () { state.entering = 1; },
     hideCard: function () { card.visible = false; },
     hitTest: function (x, y) { return hit(x, y); },
-    debug: function () { return { mounted: !!state.el, card: card.visible, base: state.cardBase, rect: state.rect, slot: state.slotRect, mix: cardMat.uniforms.uMix.value, tex: !!(cardMat.uniforms.uA.value), level: perf.level, pr: renderer.getPixelRatio(), entering: state.entering, time: state.time,
+    debug: function () { return { mounted: !!state.el, webgl2: isWebGL2, card: card.visible, base: state.cardBase, rect: state.rect, slot: state.slotRect, mix: cardMat.uniforms.uMix.value, tex: !!(cardMat.uniforms.uA.value), level: perf.level, pr: renderer.getPixelRatio(), entering: state.entering, time: state.time,
       progs: (renderer.info.programs || []).map(function (p) { return { name: p.name, cacheKey: p.cacheKey.slice(-24), diag: p.diagnostics ? JSON.stringify(p.diagnostics).slice(0, 1500) : null }; }) }; }
   };
 }
@@ -476,7 +531,6 @@ void main(){ vSt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `;
 
 const FRAG_ZOOM = /* glsl */`
-precision highp float;
 uniform sampler2D uTex; uniform vec4 uR0; uniform vec4 uR1; uniform float uP; uniform float uTime; uniform vec2 uRes;
 uniform float uLoad; uniform float uMotion;
 varying vec2 vSt;
@@ -506,7 +560,6 @@ void main(){
 `;
 
 const FRAG_CURTAIN = /* glsl */`
-precision highp float;
 uniform float uOpen; uniform float uTime; uniform vec2 uRes;
 varying vec2 vSt;
 ${NOISE}
@@ -558,8 +611,8 @@ void main(){
 `;
 
 export function createFx(canvas) {
-  var renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true }); } catch (e) { return null; }
+  var renderer = createRenderer(canvas);
+  if (!renderer) return null;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -600,8 +653,9 @@ export function createFx(canvas) {
   function curtain(opt) {
     opt = opt || {};
     quad.material = curtainMat; curtainMat.uniforms.uOpen.value = opt.from != null ? opt.from : 0;
+    var baseDur = opt.dur || 1.1;
     var a = {
-      kind: 'curtain', t: 0, dur: reduced ? 0.25 : (opt.dur || 1.1),
+      kind: 'curtain', t: 0, dur: reduced ? Math.max(0.65, baseDur * 0.72) : baseDur,
       from: curtainMat.uniforms.uOpen.value, to: opt.to != null ? opt.to : 1,
       done: opt.done, cue: opt.cue, cued: false,
       post: opt.post || 0, hold: opt.hold || 0, waiting: !!opt.wait, block: !!opt.block
@@ -614,9 +668,9 @@ export function createFx(canvas) {
     quad.material = zoomMat;
     var u = zoomMat.uniforms;
     rectToVec(r0, u.uR0.value); rectToVec(r1, u.uR1.value);
-    u.uP.value = 0; u.uLoad.value = 0; u.uTex.value = null; u.uMotion.value = reduced ? 0 : 1;
+    u.uP.value = 0; u.uLoad.value = 0; u.uTex.value = null; u.uMotion.value = reduced ? 0.35 : 1;
     loadTexture(url).then(function (t) { if (act && act.kind === 'zoom') { u.uTex.value = t; u.uLoad.value = 1; } });
-    var a = { kind: 'zoom', t: 0, dur: reduced ? 0.3 : (opt.dur || 0.9), midway: opt.midway, fired: false, done: opt.done,
+    var a = { kind: 'zoom', t: 0, dur: reduced ? 0.55 : (opt.dur || 0.9), midway: opt.midway, fired: false, done: opt.done,
       target: function (r) { rectToVec(r, u.uR1.value); } };
     api.act = a;
     start(a); return a;
@@ -655,6 +709,13 @@ export function createFx(canvas) {
     }
     if (act) renderer.render(scene, camera);
   }
+  canvas.addEventListener('webglcontextlost', function (e) {
+    e.preventDefault();
+  }, false);
+  canvas.addEventListener('webglcontextrestored', function () {
+    size();
+    if (act && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
+  }, false);
   window.addEventListener('resize', function () { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); size(); });
   api.curtain = curtain; api.zoom = zoom; api.stop = stop; api.isBusy = function () { return !!act; };
   api.frames = function () { return frames; };

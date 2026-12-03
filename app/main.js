@@ -9,9 +9,8 @@ var app = document.getElementById('app'), toastEl = document.getElementById('toa
 var RM = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 var NOGL = /[?&]nogl=1/.test(location.search);
 var PHONE = false;
-var LITE_GL = !!(window.matchMedia && window.matchMedia('(max-width: 767px)').matches);
-var stage = (NOGL || LITE_GL) ? null : createStage(document.getElementById('glStage'));
-var fx = (NOGL || LITE_GL) ? null : createFx(document.getElementById('glFx'));
+var stage = NOGL ? null : createStage(document.getElementById('glStage'));
+var fx = NOGL ? null : createFx(document.getElementById('glFx'));
 if (!stage) document.documentElement.classList.add('nogl');
 
 function defSettings() { return { quality: '720p', ai: { baseUrl: '', key: '', model: '' } }; }
@@ -298,7 +297,7 @@ function landingRect() {
 function goDetail(id, fromEl, cover) {
   var go = function () { if (parseHash().path === '/detail/' + id) detailView(id); else navigate('/detail/' + id); };
   var r0 = fromEl && fromEl.getBoundingClientRect();
-  if (!fx || RM || !r0 || !r0.width || fx.isBusy() || !cover) return go();
+  if (!fx || !r0 || !r0.width || fx.isBusy() || !cover) return go();
   if (stage) stage.hideCard();
   var z = fx.zoom(cover, r0, landingRect(), { midway: function () {
     go();
@@ -319,6 +318,7 @@ function startPlayer(d, ep, startAt) {
   if (document.body.classList.contains('curtain')) {
     document.body.classList.remove('curtain');
     var cue = $('openCue'); if (cue) { cue.classList.add('off'); setTimeout(function () { cue.remove(); }, 700); }
+    var fb = $('openCurtainFb'); if (fb) fb.remove();
   }
   if (S.player) S.player.close(true);
   if (stage) stage.pause(true);
@@ -352,7 +352,7 @@ async function playById(id, ep, startAt) {
   var request = playRequest, wait = document.createElement('div');
   wait.id = 'playWait'; wait.className = 'play-wait'; wait.setAttribute('role', 'status');
   wait.innerHTML = '<button type="button" class="play-wait-close" aria-label="取消播放">' + ICON.close + '</button><div class="play-wait-inner"><strong>正在准备放映</strong><i></i></div>';
-  if (fx && !RM) { wait.classList.add('has-curtain'); fx.curtain({ from: -0.05, to: -0.05, wait: true }); }
+  if (fx) { wait.classList.add('has-curtain'); fx.curtain({ from: -0.05, to: -0.05, wait: true }); }
   document.body.appendChild(wait);
   wait.querySelector('button').addEventListener('click', clearPlayWait);
   try {
@@ -1175,8 +1175,19 @@ function openingReady() {
   S.open.released = true; clearTimeout(openT);
   document.body.classList.remove('opening'); document.body.classList.add('opened');
   if (stage) stage.enter();
-  if (fx && !RM) { setTimeout(function () { fx.release(); }, 220); }
-  else { var veil = $('veil'); if (veil) { veil.classList.add('off'); setTimeout(function () { veil.remove(); }, 450); } setTimeout(openingDone, 450); }
+  if (fx) { setTimeout(function () { fx.release(); }, 220); }
+  else {
+    var veil = $('veil'); if (veil) { veil.classList.add('off'); setTimeout(function () { veil.remove(); }, 450); }
+    var fb = $('openCurtainFb');
+    if (fb) {
+      setTimeout(function () {
+        fb.classList.remove('shut');
+        setTimeout(function () { fb.remove(); openingDone(); }, 860);
+      }, 180);
+    } else {
+      setTimeout(openingDone, 450);
+    }
+  }
 }
 function welcome() {
   try { if (localStorage.getItem('mj.welcome.v1')) return; } catch (e) {}
@@ -1190,8 +1201,18 @@ function startOpening() {
   var veil = $('veil');
   S.open = { released: false };
   document.body.classList.add('opening', 'curtain');
-  if (fx && !RM) {
+  if (fx) {
     fx.curtain({ from: -0.05, wait: true, dur: 1.35, done: openingDone });
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      if (veil) { veil.classList.add('off'); setTimeout(function () { veil.remove(); }, 500); }
+    }); });
+  } else {
+    var fb = document.createElement('div');
+    fb.id = 'openCurtainFb';
+    fb.className = 'pl-curtain-fb on shut';
+    fb.setAttribute('aria-hidden', 'true');
+    fb.innerHTML = '<div class="curtain-l"></div><div class="curtain-r"></div>';
+    document.body.appendChild(fb);
     requestAnimationFrame(function () { requestAnimationFrame(function () {
       if (veil) { veil.classList.add('off'); setTimeout(function () { veil.remove(); }, 500); }
     }); });
